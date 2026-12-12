@@ -19,14 +19,14 @@ function printDemo(api, label, meta) {
   try {
     const out = api.main(fx.typicalSubscription());
     const groups = out['proxy-groups'];
-    const regionSelect = groups.filter((g) => g.type === 'select' && meta.regions.includes(g.name)).map((g) => g.name);
+    const regions = groups.filter((g) => meta.regions.includes(g.name)).map((g) => g.name);
     const other = groups.some((g) => g.name === '其他节点') ? ['其他节点'] : [];
     console.log(`\n  ── 覆写结果概览 (${label}) ──`);
     console.log(`     代理节点: ${out.proxies.length}`);
     console.log(`     策略组:   ${groups.length}`);
     console.log(`     规则:     ${out.rules.length}`);
     console.log(`     规则集:   ${Object.keys(out['rule-providers']).length}`);
-    console.log(`     生成地区组: ${[...regionSelect, ...other].join(' / ')}`);
+    console.log(`     生成地区组: ${[...regions, ...other].join(' / ')}`);
   } catch (err) {
     console.log(`\n  ── 覆写结果概览失败 (${label}): ${err.message}`);
   }

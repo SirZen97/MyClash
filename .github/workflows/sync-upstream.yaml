@@ -1,0 +1,62 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: '17 20 * * *' # 北京时间每天 04:17
+  workflow_dispatch:
+
+concurrency: sync-upstream
+
+env:
+  UPSTREAM: https://github.com/AIsouler/MyClash.git
+
+jobs:
+  check:
+    if: github.repository == 'SirZen97/MyClash' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      upstream_sha: ${{ steps.merge.outputs.upstream_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for updates and merge locally
+        id: merge
+        run: |
+          git fetch --no-tags "$UPSTREAM" main
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "Already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            merge --no-ff --no-commit FETCH_HEAD
+          echo "upstream_sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Test merged configuration
+        if: steps.merge.outputs.upstream_sha != ''
+        run: node Test/run-tests.js --node
+
+  sync:
+    needs: check
+    if: needs.check.outputs.upstream_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Merge the tested commit into main
+        env:
+          UPSTREAM_SHA: ${{ needs.check.outputs.upstream_sha }}
+        run: |
+          git fetch --no-tags "$UPSTREAM" "$UPSTREAM_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff -m "Merge AIsouler/MyClash main into main" FETCH_HEAD
+          git push origin HEAD:refs/heads/main

@@ -591,21 +591,22 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       );
     }),
   );
-  h.test('生成地区自动选择组=false → 无自动选择组', () =>
+  h.test('生成地区自动选择组=false → 无自动选择子组', () =>
     withOptions(api, { 生成地区自动选择组: false }, () => {
-      const out = api.main(fx.minimalSubscription());
-      h.assert(!out['proxy-groups'].some((g) => g.name.endsWith('-自动选择')), '不应有自动选择组');
-      h.assert(groupByName(out['proxy-groups'], '香港'), '香港组仍应存在');
+      const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+      h.assert(!groups.some((g) => g.name.endsWith('-自动选择')), '不应有自动选择子组');
+      h.assertEqual(groupByName(groups, '香港').type, scriptFile.includes('mihomoScript') ? 'url-test' : 'select');
+      h.assertEqual(groupByName(groups, '高倍率节点').type, 'select');
     }),
   );
-  h.test('生成地区自动选择组=true → 自动选择组排在地区组之后', () => {
-    const out = api.main(fx.minimalSubscription());
-    const names = out['proxy-groups'].map((g) => g.name);
-    const idx = names.indexOf('香港');
-    h.assert(idx >= 0, '应生成香港组');
-    h.assertEqual(names[idx + 1], '香港-自动选择', '自动选择组应紧跟其地区组之后');
-    h.assert(!names.slice(0, idx).includes('香港-自动选择'), '自动选择组不应排在地区组之前');
-    h.assert(groupByName(out['proxy-groups'], '香港').proxies.includes('香港-自动选择'), '地区组应包含自动选择组');
+  h.test('生成地区自动选择组=true → 手动组后紧跟自动选择子组', () => {
+    const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+    const name = scriptFile.includes('mihomoScript') ? '高倍率节点' : '香港';
+    const idx = groups.findIndex((g) => g.name === name);
+    h.assert(idx >= 0, `应生成${name}组`);
+    h.assertEqual(groups[idx].type, 'select');
+    h.assertEqual(groups[idx + 1].name, `${name}-自动选择`);
+    h.assert(groups[idx].proxies.includes(groups[idx + 1].name), '手动组应包含自动选择子组');
   });
   h.test('隐藏地区手动选择组=true → 地区组 hidden', () =>
     withOptions(api, { 隐藏地区手动选择组: true }, () => {
@@ -694,6 +695,27 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     });
   });
   if (scriptFile.includes('mihomoScript')) {
+    h.test('地区和低倍率组直接每 60 秒测速，分流菜单仍引用原组名', () => {
+      const cfg = fx.typicalSubscription();
+      cfg.proxies.push({ ...cfg.proxies[1], name: '韩国 01' });
+      const out = withOptions(api, { 韩国: true }, () => api.main(cfg));
+      const groups = out['proxy-groups'];
+      const nodes = new Set(proxyNames(out.proxies));
+      for (const name of ['香港', '日本', '美国', '新加坡', '台湾', '韩国', '低倍率节点']) {
+        const group = groupByName(groups, name);
+        h.assertEqual(group.type, 'url-test', name);
+        h.assertEqual(group.interval, 60, name);
+        h.assertEqual(group.lazy, false, name);
+        h.assertEqual(group.hidden, false, name);
+        h.assert(group.proxies.length > 0 && group.proxies.every((p) => nodes.has(p)), `${name} 应只包含节点`);
+        h.assert(!groupByName(groups, `${name}-自动选择`), `${name} 不应重复生成自动选择子组`);
+        for (const parent of ['默认代理', 'AI', '漏网之鱼', 'GLOBAL']) {
+          h.assert(groupByName(groups, parent).proxies.includes(name), `${parent} 应包含${name}`);
+        }
+      }
+      h.assertEqual(groupByName(groups, '其他节点').type, 'select');
+      h.assertEqual(groupByName(groups, '自动选择').interval, 600);
+    });
     h.test('韩国地区组：全量版默认关闭，开启后按节点生成', () => {
       const build = () => {
         const cfg = fx.minimalSubscription();

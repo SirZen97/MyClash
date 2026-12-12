@@ -57,8 +57,8 @@ const ruleOptionsEnable = {
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
-  生成地区自动选择组: true, // 是否生成地区自动选择策略组
-  隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
+  生成地区自动选择组: true, // 是否为高倍率、家宽和其他节点组附加自动选择子组
+  隐藏地区手动选择组: false, // 是否隐藏地区、倍率、家宽、其他节点组和直连组
   生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
   生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
   分流组添加所有节点: false, // 是否为分流策略组添加所有节点
@@ -232,6 +232,7 @@ const homeRegionDefinitions = [
 
 // 全部策略组定义（地区 + 倍率 + 家宽），统一用于节点匹配与归类
 const allRegionDefinitions = [...regionDefinitions, ...rateRegionDefinitions, ...homeRegionDefinitions];
+const urlTestGroupNames = new Set([...regionDefinitions.map((r) => r.name), lowRateRegionName]);
 
 // Rule Providers 通用配置
 const ruleProviderCommonDomain = {
@@ -998,11 +999,25 @@ function filterAndNormalizeProxies(config) {
 // ---构建地区组和倍率组---
 
 /**
- * 构建地区策略组，可附带自动选择组
+ * 地区和低倍率组直接测速，其他手动组可附带自动选择子组
  */
 function createRegionGroup(name, icon, proxies) {
   const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+
+  if (urlTestGroupNames.has(name)) {
+    return [
+      {
+        ...urlTestBaseOption,
+        name,
+        icon,
+        proxies,
+        interval: 60,
+        lazy: false,
+        hidden: hideManualSelectGroupEnabled,
+      },
+    ];
+  }
 
   if (generateRegionAutoSelectEnabled) {
     const urlTestName = `${name}-自动选择`;
@@ -1149,7 +1164,9 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
-  const groupNamesOfSelect = generatedRegionGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  const primaryGroupNames = generatedRegionGroups
+    .filter((g) => g.type === 'select' || urlTestGroupNames.has(g.name))
+    .map((g) => g.name);
   const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
   const customGroupNames = customGroup ? [customGroup.name] : [];
 
@@ -1218,7 +1235,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   functionalGroups.push({
     ...selectBaseOption,
     name: '默认代理',
-    proxies: [...groupNamesOfSelect, ...baseGroupNames, ...customGroupNames],
+    proxies: [...primaryGroupNames, ...baseGroupNames, ...customGroupNames],
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
@@ -1237,7 +1254,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
             '默认代理',
             ...customGroupNames,
             ...baseGroupNames,
-            ...groupNamesOfSelect,
+            ...primaryGroupNames,
             ...(addAllNodesToServiceGroupsEnabled ? allProxiesNames : []),
             ...(svc.direct ? ['直连'] : []),
           ];
@@ -1256,7 +1273,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   functionalGroups.push({
     ...selectBaseOption,
     name: '漏网之鱼',
-    proxies: ['默认代理', '直连', ...groupNamesOfSelect],
+    proxies: ['默认代理', '直连', ...primaryGroupNames],
     icon: `${iconBaseUrl}Stack.svg`,
   });
 
