@@ -659,12 +659,10 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(smart, '应生成香港-智能选择组');
       h.assertEqual(smart.type, 'smart', 'Smart 组类型应为 smart');
       h.assertEqual(smart.url, 'https://www.apple.com/library/test/success.html', 'Smart 组探测 URL 应与其他组一致');
-      h.assertEqual(smart.interval, 600, 'Smart 组 interval 应为 600');
       h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
       h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');
       h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
       h.assertEqual(smart.tolerance, 50, 'Smart 组 tolerance 应为 50');
-      h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
       h.assertEqual(smart['exclude-type'], 'DIRECT', 'Smart 组应排除 DIRECT');
       h.assertEqual(smart['policy-priority'], '', 'Smart 组 policy-priority 默认为空');
       h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
@@ -686,6 +684,21 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         const baseName = smartName.slice(0, -'-智能选择'.length);
         h.assert(groupByName(groups, baseName).proxies.includes(smartName), `${baseName} 应嵌套 ${smartName}`);
       }
+    });
+    h.test('地区和低倍率等 Smart 组每 60 秒主动探测，自动选择组仍按需探测', () => {
+      const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+      const lowRate = groupByName(groups, '低倍率节点');
+      h.assert(lowRate.proxies.includes('低倍率节点-智能选择'), '低倍率节点应可切换到智能选择');
+      const smart = groupByName(groups, '低倍率节点-智能选择');
+      const auto = groupByName(groups, '低倍率节点-自动选择');
+      h.assertEqual(smart.type, 'smart');
+      h.assertDeep(smart.proxies, auto.proxies, '低倍率子组应使用相同节点');
+      for (const group of groups.filter((g) => g.type === 'smart')) {
+        h.assertEqual(group.interval, 60, group.name);
+        h.assertEqual(group.lazy, false, group.name);
+      }
+      h.assertEqual(auto.interval, 600, auto.name);
+      h.assertEqual(auto.lazy, true, auto.name);
     });
     h.test('生成地区智能选择组=false → 不生成 Smart 组且地区组不含 Smart', () =>
       withOptions(api, { 生成地区智能选择组: false }, () => {

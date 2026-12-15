@@ -331,8 +331,8 @@ const urlTestBaseOption = {
 const smartBaseOption = {
   ...groupBaseOption,
   type: 'smart',
-  interval: 600,
-  lazy: true,
+  interval: 60,
+  lazy: false,
   tolerance: 50,
   'exclude-type': 'DIRECT',
   'policy-priority': '',
