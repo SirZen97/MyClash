@@ -34,6 +34,7 @@ const SCRIPTS = [
     suites: ['node', 'quickjs'],
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾', '韩国'],
+      smart: true,
     },
   },
   {
@@ -42,6 +43,7 @@ const SCRIPTS = [
     suites: ['node', 'quickjs'],
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾'],
+      smart: true,
     },
   },
 ];
