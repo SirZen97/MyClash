@@ -776,7 +776,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       const out = api.main(fx.typicalSubscription());
       const groups = out['proxy-groups'];
       const expectedNames = script.meta.smart
-        ? ['GLOBAL', '默认代理', '智能选择', '自动选择', '直连']
+        ? ['GLOBAL', '默认代理', '智能选择', '直连']
         : ['GLOBAL', '默认代理', '自动选择', '直连'];
       h.assertDeep(
         groups.map((g) => g.name),
@@ -802,7 +802,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         h.assertEqual(smart.timeout, 5000, '智能选择组 timeout 应为 5000');
         h.assertEqual(smart['max-failed-times'], 3, '智能选择组 max-failed-times 应为 3');
         h.assertEqual(smart['empty-fallback'], 'REJECT', '智能选择组 empty-fallback 应为 REJECT');
-        h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+        h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
         h.assertEqual(smart.lazy, false, '智能选择组 lazy 应为 false');
         h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
         h.assertEqual(
@@ -818,26 +818,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
 
         const defaultProxies = groupByName(groups, '默认代理').proxies;
         h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
-        h.assertDeep(defaultProxies.slice(-2), ['智能选择', '自动选择'], '智能选择组应排在自动选择之前');
-        const globalProxies = groupByName(groups, 'GLOBAL').proxies;
-        h.assert(globalProxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
-        h.assert(
-          globalProxies.indexOf('智能选择') < globalProxies.indexOf('自动选择'),
-          'GLOBAL 中智能选择组应排在自动选择之前',
-        );
-      }),
-    );
-    h.test('极简国内外分流模式关闭自动选择 → 智能选择组仍生成并嵌套', () =>
-      withOptions(api, { 极简国内外分流模式: true, 自动选择: false }, () => {
-        const out = api.main(fx.minimalSubscription());
-        const groups = out['proxy-groups'];
-        h.assertDeep(
-          groups.map((g) => g.name),
-          ['GLOBAL', '默认代理', '智能选择', '直连'],
-          '关闭自动选择后应保留 GLOBAL、默认代理、智能选择与直连',
-        );
-        const defaultProxies = groupByName(groups, '默认代理').proxies;
-        h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
+        h.assertEqual(defaultProxies[defaultProxies.length - 1], '智能选择', '默认代理末尾应为智能选择组');
         h.assert(!defaultProxies.includes('自动选择'), '默认代理不应包含自动选择组');
         const globalProxies = groupByName(groups, 'GLOBAL').proxies;
         h.assert(globalProxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
@@ -850,8 +831,8 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         const groups = out['proxy-groups'];
         h.assertDeep(
           groups.map((g) => g.name),
-          ['GLOBAL', '默认代理', '自动选择', '直连'],
-          '关闭智能选择后应保留 GLOBAL、默认代理、自动选择与直连',
+          ['GLOBAL', '默认代理', '直连'],
+          '关闭智能选择后应保留 GLOBAL、默认代理与直连',
         );
         h.assert(!groupByName(groups, '默认代理').proxies.includes('智能选择'), '默认代理不应包含智能选择组');
         h.assert(!groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 不应包含智能选择组');
@@ -924,27 +905,38 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(groupByName(groups, '自动选择').interval, 600);
     });
   }
-  const manualGroupName = regionGroupType === 'url-test' ? '高倍率节点' : '香港';
-  h.test('生成地区自动选择组=false → 无自动选择子组', () =>
-    withOptions(api, { 生成地区自动选择组: false }, () => {
+  if (!script.meta.smart) {
+    h.test('生成地区自动选择组=false → 无自动选择子组', () =>
+      withOptions(api, { 生成地区自动选择组: false }, () => {
+        const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+        h.assert(!groups.some((g) => g.name.endsWith('-自动选择')), '不应有自动选择子组');
+        h.assertEqual(groupByName(groups, '香港').type, regionGroupType);
+        h.assertEqual(groupByName(groups, '高倍率节点').type, 'select');
+      }),
+    );
+    h.test('生成地区自动选择组=true → 自动选择子组紧跟手动组并默认选中', () => {
       const groups = api.main(fx.typicalSubscription())['proxy-groups'];
-      h.assert(!groups.some((g) => g.name.endsWith('-自动选择')), '不应有自动选择子组');
-      h.assertEqual(groupByName(groups, '香港').type, regionGroupType);
-      h.assertEqual(groupByName(groups, '高倍率节点').type, 'select');
-    }),
-  );
-  h.test('生成地区自动选择组=true → 自动选择子组排在手动组和可选的 Smart 组之后', () => {
-    const groups = api.main(fx.typicalSubscription())['proxy-groups'];
-    const idx = groups.findIndex((g) => g.name === manualGroupName);
-    h.assert(idx >= 0, `应生成${manualGroupName}组`);
-    h.assertEqual(groups[idx].type, 'select');
-    const autoName = `${manualGroupName}-自动选择`;
-    const autoIndex = script.meta.smart ? 1 : 0;
-    h.assertEqual(groups[idx + 1 + autoIndex].name, autoName);
-    h.assertEqual(groups[idx].proxies[autoIndex], autoName, '手动组中的子组顺序应与生成顺序一致');
-  });
+      const manualGroupName = regionGroupType === 'url-test' ? '高倍率节点' : '香港';
+      const idx = groups.findIndex((g) => g.name === manualGroupName);
+      h.assert(idx >= 0, `应生成${manualGroupName}组`);
+      h.assertEqual(groups[idx].type, 'select');
+      const auto = groups[idx + 1];
+      h.assertEqual(auto.name, `${manualGroupName}-自动选择`);
+      h.assertEqual(groups[idx].proxies[0], auto.name);
+      h.assertEqual(auto.type, 'url-test');
+      h.assertEqual(auto.interval, 600, auto.name);
+      h.assertEqual(auto.lazy, true, auto.name);
+    });
+  }
   // Concord 版地区组额外嵌套 Smart 组（type: smart），按脚本能力决定是否注册用例
   if (script.meta.smart) {
+    h.test('Concord 版不再生成自动选择策略组', () => {
+      const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+      h.assert(!groups.some((g) => g.type === 'url-test'), '不应生成 url-test 策略组');
+      for (const group of groups) {
+        h.assert(![group.name, ...group.proxies].some((name) => /(^|-)自动选择$/.test(name)), group.name);
+      }
+    });
     h.test('生成地区智能选择组=true → Smart 组嵌套进地区组并作为默认选中项', () => {
       const out = api.main(fx.minimalSubscription());
       const groups = out['proxy-groups'];
@@ -952,12 +944,12 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       const idx = names.indexOf('香港');
       h.assert(idx >= 0, '应生成香港组');
       h.assertEqual(names[idx + 1], '香港-智能选择', 'Smart 组应紧跟地区组');
-      h.assertEqual(names[idx + 2], '香港-自动选择', '自动选择组应排在 Smart 组之后');
       h.assertDeep(
-        groupByName(groups, '香港').proxies.slice(0, 2),
-        ['香港-智能选择', '香港-自动选择'],
-        '地区手动选择组应默认选中 Smart 组（排在自动选择之前）',
+        groupByName(groups, '香港').proxies.slice(0, 1),
+        ['香港-智能选择'],
+        '地区手动选择组应默认选中 Smart 组',
       );
+      h.assert(!names.includes('香港-自动选择'), '不应生成自动选择组');
 
       const smart = groupByName(groups, '香港-智能选择');
       h.assert(smart, '应生成香港-智能选择组');
@@ -967,7 +959,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
       h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');
       h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
-      h.assertEqual(smart.tolerance, 50, 'Smart 组 tolerance 应为 50');
+      h.assertEqual(smart.tolerance, 30, 'Smart 组 tolerance 应为 30');
       h.assertEqual(smart.lazy, false, 'Smart 组 lazy 应为 false');
       h.assertEqual(smart['exclude-type'], 'direct', 'Smart 组应排除 direct');
       h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
@@ -992,20 +984,18 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         h.assertEqual(baseGroup.proxies[0], smartName, `${baseName} 应默认选中 ${smartName}`);
       }
     });
-    h.test('地区和低倍率等 Smart 组每 60 秒主动探测，自动选择组仍按需探测', () => {
+    h.test('地区和低倍率等 Smart 组每 60 秒主动探测，低倍率组默认选中 Smart', () => {
       const groups = api.main(fx.typicalSubscription())['proxy-groups'];
       const lowRate = groupByName(groups, '低倍率节点');
-      h.assert(lowRate.proxies.includes('低倍率节点-智能选择'), '低倍率节点应可切换到智能选择');
       const smart = groupByName(groups, '低倍率节点-智能选择');
-      const auto = groupByName(groups, '低倍率节点-自动选择');
+      h.assertEqual(lowRate.proxies[0], '低倍率节点-智能选择');
       h.assertEqual(smart.type, 'smart');
-      h.assertDeep(smart.proxies, auto.proxies, '低倍率子组应使用相同节点');
+      h.assertDeep(smart.proxies, ['🇯🇵 日本 0.3x 流量', '🇭🇰 0.5倍 香港'], 'Smart 组应只含低倍率节点');
+      h.assertDeep(smart.proxies, lowRate.proxies.slice(1), 'Smart 组与手动组的节点应一致');
       for (const group of groups.filter((g) => g.type === 'smart')) {
         h.assertEqual(group.interval, 60, group.name);
         h.assertEqual(group.lazy, false, group.name);
       }
-      h.assertEqual(auto.interval, 600, auto.name);
-      h.assertEqual(auto.lazy, true, auto.name);
     });
     h.test('生成地区智能选择组=false → 不生成 Smart 组且地区组不含 Smart', () =>
       withOptions(api, { 生成地区智能选择组: false }, () => {
@@ -1016,29 +1006,27 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
           '地区组不应包含 Smart 组',
         );
         h.assert(groupByName(out['proxy-groups'], '香港'), '香港地区组仍应存在');
-        h.assert(groupByName(out['proxy-groups'], '香港-自动选择'), '自动选择组仍应存在');
+        h.assert(!groupByName(out['proxy-groups'], '香港-自动选择'), '不应存在自动选择组');
         h.assertEqual(
           groupByName(out['proxy-groups'], '香港').proxies[0],
-          '香港-自动选择',
-          '不生成 Smart 组时地区组应默认选中自动选择',
+          '🇭🇰 香港 A',
+          '不生成 Smart 组时地区组应直接以节点开头',
         );
       }),
     );
-    h.test('仅关闭地区自动选择 → Smart 组仍嵌套进地区手动选择组', () =>
-      withOptions(api, { 生成地区自动选择组: false }, () => {
-        const out = api.main(fx.minimalSubscription());
-        const select = groupByName(out['proxy-groups'], '香港');
-        h.assert(!select.proxies.includes('香港-自动选择'), '地区组不应包含自动选择组');
-        h.assertEqual(select.proxies[0], '香港-智能选择', 'Smart 组应嵌套在地区组首位');
-        h.assert(groupByName(out['proxy-groups'], '香港-智能选择'), 'Smart 组仍应生成');
-      }),
-    );
-    h.test('隐藏地区手动选择组=true → 地区组与嵌套的 Smart / 自动选择组均为 hidden', () =>
+    h.test('地区组不生成自动选择组，Smart 组仍嵌套在地区组首位', () => {
+      const out = api.main(fx.minimalSubscription());
+      const select = groupByName(out['proxy-groups'], '香港');
+      h.assert(!select.proxies.includes('香港-自动选择'), '地区组不应包含自动选择组');
+      h.assertEqual(select.proxies[0], '香港-智能选择', 'Smart 组应嵌套在地区组首位');
+      h.assert(groupByName(out['proxy-groups'], '香港-智能选择'), 'Smart 组应生成');
+    });
+    h.test('隐藏地区手动选择组=true → 地区组与嵌套的 Smart 组均为 hidden', () =>
       withOptions(api, { 隐藏地区手动选择组: true }, () => {
         const out = api.main(fx.minimalSubscription());
         h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true, '地区手动选择组应隐藏');
         h.assertEqual(groupByName(out['proxy-groups'], '香港-智能选择').hidden, true, 'Smart 组应隐藏');
-        h.assertEqual(groupByName(out['proxy-groups'], '香港-自动选择').hidden, true, '自动选择组应隐藏');
+        h.assert(!groupByName(out['proxy-groups'], '香港-自动选择'), '不应生成自动选择组');
       }),
     );
   }
@@ -1191,20 +1179,19 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(!groupByName(out['proxy-groups'], '默认代理').proxies.includes('手动选择'), '默认代理不应含手动选择');
     }),
   );
-  // Concord 版正常模式同样提供隐藏的智能选择基础组，与自动选择对齐
+  // Concord 版正常模式同样提供隐藏的智能选择基础组
   if (script.meta.smart) {
-    h.test('正常模式生成隐藏的智能选择基础组（含全部节点并与自动选择对齐）', () => {
+    h.test('正常模式生成隐藏的智能选择基础组（含全部节点）', () => {
       const out = api.main(fx.minimalSubscription());
       const groups = out['proxy-groups'];
       const names = groups.map((g) => g.name);
       const smart = groupByName(groups, '智能选择');
-      const auto = groupByName(groups, '自动选择');
       h.assert(smart, '应生成智能选择组');
       h.assertEqual(smart.type, 'smart', '智能选择组类型应为 smart');
       h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
       h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
       h.assertEqual(smart.interval, 60, '智能选择组 interval 应为 60');
-      h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+      h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
       h.assertEqual(smart.lazy, false, '智能选择组 lazy 应为 false');
       h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
       h.assertEqual(
@@ -1217,15 +1204,15 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率'],
         '智能选择组成员应为全部节点',
       );
-      h.assertDeep(smart.proxies, auto.proxies, '智能选择组应与自动选择组包含相同的全部节点');
-      h.assertEqual(names.indexOf('智能选择'), names.indexOf('自动选择') + 1, '智能选择组应紧跟在自动选择组之后');
+      h.assert(!groupByName(groups, '自动选择'), '不应生成自动选择组');
+      h.assertEqual(names.indexOf('智能选择'), names.indexOf('手动选择') + 1, '智能选择组应紧跟在手动选择组之后');
 
       const defaultProxies = groupByName(groups, '默认代理').proxies;
       h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
       h.assertEqual(
         defaultProxies.indexOf('智能选择'),
-        defaultProxies.indexOf('自动选择') + 1,
-        '默认代理中智能选择组应紧跟在自动选择组之后',
+        defaultProxies.indexOf('手动选择') + 1,
+        '默认代理中智能选择组应紧跟在手动选择组之后',
       );
       h.assert(groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
       h.assert(groupByName(groups, 'AI').proxies.includes('智能选择'), '分流组应包含智能选择组');
@@ -1238,7 +1225,8 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         h.assert(!groupByName(groups, '默认代理').proxies.includes('智能选择'), '默认代理不应含智能选择');
         h.assert(!groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 不应含智能选择');
         h.assert(!groupByName(groups, 'AI').proxies.includes('智能选择'), '分流组不应含智能选择');
-        h.assert(groupByName(groups, '自动选择'), '自动选择组仍应存在');
+        h.assert(groupByName(groups, '手动选择'), '手动选择组仍应存在');
+        h.assert(!groupByName(groups, '自动选择'), '自动选择组不应存在');
       }),
     );
   }
