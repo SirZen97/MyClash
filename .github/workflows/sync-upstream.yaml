@@ -1,9 +1,6 @@
 name: Sync upstream
 
 on:
-  push:
-    branches: ['main']
-    paths: ['Test/suites/probing.js']
   schedule:
     - cron: '17 20 * * *' # 北京时间每天 04:17
   workflow_dispatch:
