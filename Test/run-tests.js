@@ -5,6 +5,7 @@ const { Harness } = require('./lib/harness');
 const fx = require('./lib/fixtures');
 const { runUnitTests } = require('./suites/unit');
 const { runIntegrationTests } = require('./suites/integration');
+const { runProbingTests } = require('./suites/probing');
 const { runQuickJSChecks } = require('./lib/quickjs-check');
 const { NODE_TEST_SCRIPTS } = require('./lib/scripts');
 
@@ -59,6 +60,7 @@ async function main() {
 
       runUnitTests(h, api);
       runIntegrationTests(h, api, fx, loadScript, script);
+      runProbingTests(h, api, fx, script.meta);
       printDemo(api, script.label, script.meta);
 
       const s = h.summary();
