@@ -55,6 +55,17 @@ function runProbingTests(h, api, fx, meta) {
   );
 
   if (meta.regionGroupType === 'url-test') {
+    h.test('关闭基础组后，默认代理仍可选地区和低倍率组，各组只测速匹配的节点', () => {
+      const cfg = fx.minimalSubscription();
+      cfg.proxies = [cfg.proxies[0], { ...cfg.proxies[1], name: '日本 0.3x' }];
+      const out = withOptions(api, { 手动选择: false, 自动选择: false }, () => api.main(cfg));
+      const groups = new Map(out['proxy-groups'].map((group) => [group.name, group]));
+      h.assertDeep(groups.get('默认代理').proxies, ['香港', '日本', '低倍率节点']);
+      h.assertDeep(groups.get('香港').proxies, ['🇭🇰 香港 A']);
+      h.assertDeep(groups.get('日本').proxies, ['🇯🇵 日本 0.3x']);
+      h.assertDeep(groups.get('低倍率节点').proxies, ['🇯🇵 日本 0.3x']);
+    });
+
     h.test('地区和低倍率组直接每 60 秒测速，分流菜单仍引用原组名', () => {
       const cfg = fx.typicalSubscription();
       cfg.proxies.push({ ...cfg.proxies[1], name: '韩国 01' });
