@@ -60,7 +60,7 @@ async function main() {
 
       runUnitTests(h, api);
       runIntegrationTests(h, api, fx, loadScript, script);
-      runProbingTests(h, api, fx, script.meta);
+      runProbingTests(h, api, fx, script);
       printDemo(api, script.label, script.meta);
 
       const s = h.summary();

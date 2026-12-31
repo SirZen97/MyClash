@@ -24,7 +24,6 @@ const SCRIPTS = [
     label: '全量版 mihomoScript.js',
     suites: ['node', 'quickjs'],
     meta: {
-      regionGroupType: 'url-test',
       regions: ['香港', '日本', '美国', '新加坡', '台湾', '韩国'],
     },
   },

@@ -8,10 +8,22 @@ const { withOptions } = require('../lib/options');
  * @param {object} h 测试执行器
  * @param {object} api 已加载的脚本接口
  * @param {object} fx 订阅夹具
- * @param {object} meta 脚本支持的策略组与地区
+ * @param {object} script 待测脚本及其支持的策略组与地区
  */
-function runProbingTests(h, api, fx, meta) {
+function runProbingTests(h, api, fx, script) {
   h.section('集成测试 · 节点测速与分流菜单');
+  const { meta } = script;
+  const isFullMihomo = script.file === 'Script/mihomoScript.js';
+
+  // 为每个地区提供匹配节点，覆盖上游新增且默认关闭的地区。
+  const buildWithAllRegions = () => {
+    const cfg = fx.typicalSubscription();
+    for (const name of meta.regions) {
+      cfg.proxies.push({ ...cfg.proxies[1], name: `${name} 测速样例` });
+    }
+    const options = Object.fromEntries(meta.regions.map((name) => [name, true]));
+    return withOptions(api, options, () => api.main(cfg));
+  };
 
   if (meta.smart) {
     h.test('Concord 不生成或引用自动选择组', () => {
@@ -22,13 +34,19 @@ function runProbingTests(h, api, fx, meta) {
       }
     });
     h.test('Smart 组每 60 秒主动探测，低倍率组默认选中 Smart', () => {
-      const groups = api.main(fx.typicalSubscription())['proxy-groups'];
+      const groups = buildWithAllRegions()['proxy-groups'];
       const lowRate = groups.find((g) => g.name === '低倍率节点');
       const smart = groups.find((g) => g.name === '低倍率节点-智能选择');
       h.assertEqual(lowRate.proxies[0], '低倍率节点-智能选择');
       h.assertEqual(smart.type, 'smart');
       h.assertDeep(smart.proxies, ['🇯🇵 日本 0.3x 流量', '🇭🇰 0.5倍 香港'], 'Smart 组应只含低倍率节点');
       h.assertDeep(smart.proxies, lowRate.proxies.slice(1), 'Smart 组与手动组的节点应一致');
+      for (const name of meta.regions) {
+        h.assert(
+          groups.some((g) => g.name === `${name}-智能选择` && g.type === 'smart'),
+          `${name} 应生成 Smart 组`,
+        );
+      }
       for (const group of groups.filter((g) => g.type === 'smart')) {
         h.assertEqual(group.interval, 60, group.name);
         h.assertEqual(group.lazy, false, group.name);
@@ -37,6 +55,20 @@ function runProbingTests(h, api, fx, meta) {
     return;
   }
 
+  h.test('生成节点自动选择组=true → 自动选择子组紧跟手动组并默认选中', () => {
+    const groups = api.main(fx.minimalSubscription())['proxy-groups'];
+    const manualGroupName = isFullMihomo ? '高倍率节点' : '香港';
+    const idx = groups.findIndex((g) => g.name === manualGroupName);
+    h.assert(idx >= 0, `应生成${manualGroupName}组`);
+    h.assertEqual(groups[idx].type, 'select');
+    const auto = groups[idx + 1];
+    h.assertEqual(auto.name, `${manualGroupName}-自动选择`);
+    h.assertEqual(groups[idx].proxies[0], auto.name);
+    h.assertEqual(auto.type, 'url-test');
+    h.assertEqual(auto.interval, 600, auto.name);
+    h.assertEqual(auto.lazy, true, auto.name);
+  });
+
   h.test('关闭自动选择子组并隐藏节点组时仍保留原有测速方式', () =>
     withOptions(api, { 生成节点自动选择组: false, 隐藏节点手动选择组: true }, () => {
       const groups = api.main(fx.typicalSubscription())['proxy-groups'];
@@ -44,7 +76,7 @@ function runProbingTests(h, api, fx, meta) {
       h.assertEqual(groups.find((g) => g.name === '高倍率节点').type, 'select');
       for (const name of ['香港', '低倍率节点']) {
         const group = groups.find((g) => g.name === name);
-        h.assertEqual(group.type, meta.regionGroupType ?? 'select', name);
+        h.assertEqual(group.type, isFullMihomo ? 'url-test' : 'select', name);
         h.assertEqual(group.hidden, true, name);
         if (group.type === 'url-test') {
           h.assertEqual(group.interval, 60, name);
@@ -54,7 +86,7 @@ function runProbingTests(h, api, fx, meta) {
     }),
   );
 
-  if (meta.regionGroupType === 'url-test') {
+  if (isFullMihomo) {
     h.test('关闭基础组后，默认代理仍可选地区和低倍率组，各组只测速匹配的节点', () => {
       const cfg = fx.minimalSubscription();
       cfg.proxies = [cfg.proxies[0], { ...cfg.proxies[1], name: '日本 0.3x' }];
@@ -67,13 +99,12 @@ function runProbingTests(h, api, fx, meta) {
     });
 
     h.test('地区和低倍率组直接每 60 秒测速，分流菜单仍引用原组名', () => {
-      const cfg = fx.typicalSubscription();
-      cfg.proxies.push({ ...cfg.proxies[1], name: '韩国 01' });
-      const out = withOptions(api, { 韩国: true }, () => api.main(cfg));
+      const out = buildWithAllRegions();
       const groups = new Map(out['proxy-groups'].map((g) => [g.name, g]));
       const proxyNames = new Set(out.proxies.map((p) => p.name));
       for (const name of [...meta.regions, '低倍率节点']) {
         const group = groups.get(name);
+        h.assert(group, `应生成${name}组`);
         h.assertEqual(group.type, 'url-test', name);
         h.assertEqual(group.interval, 60, name);
         h.assertEqual(group.lazy, false, name);

@@ -1054,19 +1054,6 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         h.assert(groupByName(out['proxy-groups'], '香港'), '香港组仍应存在');
       }),
     );
-    h.test('生成节点自动选择组=true → 自动选择子组紧跟手动组并默认选中', () => {
-      const groups = api.main(fx.minimalSubscription())['proxy-groups'];
-      const manualGroupName = script.meta.regionGroupType === 'url-test' ? '高倍率节点' : '香港';
-      const idx = groups.findIndex((g) => g.name === manualGroupName);
-      h.assert(idx >= 0, `应生成${manualGroupName}组`);
-      h.assertEqual(groups[idx].type, 'select');
-      const auto = groups[idx + 1];
-      h.assertEqual(auto.name, `${manualGroupName}-自动选择`);
-      h.assertEqual(groups[idx].proxies[0], auto.name);
-      h.assertEqual(auto.type, 'url-test');
-      h.assertEqual(auto.interval, 600, auto.name);
-      h.assertEqual(auto.lazy, true, auto.name);
-    });
   }
   if (script.meta.smart) {
     h.test('Concord 版不再生成自动选择策略组', () => {
