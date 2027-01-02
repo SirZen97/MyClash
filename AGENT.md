@@ -25,7 +25,7 @@
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 参考位图（已移除）               | 仓库不再保存参考位图（`Icons/png` 已删除，需要时从 git 历史找回）；制作图标时源图放仓库外临时目录，不要入库                                                                                                                                                 |
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
-| 命名                             | PascalCase、无下划线/连字符；图标以 `Icons/svg/<Name>.svg` 为唯一来源（当前 51 个，不再配 `Icons/png`）                                                                                                                       |
+| 命名                             | PascalCase、无下划线/连字符；图标以 `Icons/svg/<Name>.svg` 为唯一来源（当前 52 个，不再配 `Icons/png`）                                                                                                                       |
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
 | 引用位置                         | `Script/mihomoScript.js`（49）、`Script/concordScript.js`（49）、`Script/mihomoScriptLite.js`（22）、`Script/concordScriptLite.js`（22）、`Config/mihomoConfig.yaml`（30）、`Config/concordConfig.yaml`（30）                |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
@@ -799,7 +799,7 @@ Singapore 实测：`C1 (249.4028, 330.6168) R1 132.9217`（rms 0.72）、`C2 (34
 
 ## 6. 命名与引用
 
-- 命名 **PascalCase、无下划线/连字符**；`Icons/svg` 是唯一图标目录（当前 51 个，`Icons/png` 已删除）。
+- 命名 **PascalCase、无下划线/连字符**；`Icons/svg` 是唯一图标目录（当前 52 个，`Icons/png` 已删除）。
 - 与上游名不一致的映射（命名时对照）：
 
 | 上游名              | 本仓库名                  |
@@ -859,11 +859,11 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 ---
 
-## 9. 当前图标清单（51）
+## 9. 当前图标清单（52）
 
-`AdBlock, Airport, America, Apple, Australia, Auto, Available, Bitcoin, Bypass, Canada, China, Cloudflare, EHentai, Emby, Fcm, France, GitHub, Global, Google, Home, HongKong, India, Japan, Korea, Line, Malaysia, Meta, Microsoft, Netflix, OpenAI, PayPal, Patreon, PikPak, Proxy, Reddit, RoundRobin, Russia, Server, Singapore, Smart, Spotify, Stack, Static, Steam, Taiwan, Telegram, TikTok, Twitter, UnitedKingdom, WorldMap, YouTube`
+`AdBlock, Airport, America, Apple, Australia, Auto, Available, Bitcoin, Bypass, Canada, China, Cloudflare, EHentai, Emby, Fcm, France, Germany, GitHub, Global, Google, Home, HongKong, India, Japan, Korea, Line, Malaysia, Meta, Microsoft, Netflix, OpenAI, PayPal, Patreon, PikPak, Proxy, Reddit, RoundRobin, Russia, Server, Singapore, Smart, Spotify, Stack, Static, Steam, Taiwan, Telegram, TikTok, Twitter, UnitedKingdom, WorldMap, YouTube`
 
-> 新增的 `Australia` / `Canada` / `Cloudflare` / `France` / `India` / `Malaysia` / `Russia` / `UnitedKingdom` 已按 §1 统一化：国旗参考既有国旗的 1.401066 比例与圆角标准重绘（`Australia`、`Canada`、`Malaysia`、`UnitedKingdom` 几何参考 flag-icons，`France`、`India`、`Russia` 按标准几何绘制），`India` 的中央法轮已按 Wikimedia 官方 `Flag_of_India.svg` 的辐条/轮缘几何重建（只改形状不改颜色，见 §4.2），Cloudflare 几何参考 Wikimedia 官方 Logo（`Cloudflare_Logo.png`）矢量化重绘并保持底部对齐，左侧主叶已按官方 PNG 轮廓重描（见 §4.2）。
+> 新增的 `Australia` / `Canada` / `Cloudflare` / `France` / `Germany` / `India` / `Malaysia` / `Russia` / `UnitedKingdom` 已按 §1 统一化：国旗参考既有国旗的 1.401066 比例与圆角标准重绘（`Australia`、`Canada`、`Malaysia`、`UnitedKingdom` 几何参考 flag-icons，`France`、`Germany`、`India`、`Russia` 按标准几何绘制），`India` 的中央法轮已按 Wikimedia 官方 `Flag_of_India.svg` 的辐条/轮缘几何重建（只改形状不改颜色，见 §4.2），Cloudflare 几何参考 Wikimedia 官方 Logo（`Cloudflare_Logo.png`）矢量化重绘并保持底部对齐，左侧主叶已按官方 PNG 轮廓重描（见 §4.2）。
 
 每个文件里都已烘焙好 `translate(tx ty) scale(s)`，需要复现规则时直接读该文件的 `transform` 即可。
 
@@ -877,6 +877,7 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `nodeGroupConfigs` 节点策略组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `nodeGroup.icon` 生成的组对象不影响 GUI 显示；节点策略组的 `icon` 来自 `nodeGroupConfigs`，即使没有 JS 代码读取，也**不是死代码，禁止删除**。
 - **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`；`nodeGroupConfigs` 除地区组外还包含低倍率 / 高倍率 / 家宽节点策略组（开关名直接用节点组名称：`低倍率节点` / `高倍率节点` / `家宽节点`），使这些开关与地区组一起显示在 Bettbox 的策略组页面，并紧随地区开关之后。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
 - **concord 版不接入 Bettbox**：`concordScript.js` / `concordScriptLite.js` 不声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `serviceConfigs`；策略组定义只保留 `baseGroupConfigs` 与 `functionalGroupConfigs`（另有 `nodeGroupConfigs` 用于节点匹配），`buildFunctionalGroups` 直接遍历 `functionalGroupConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。上述 Bettbox 字段只属于 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要加回 concord 版。
+- **Bettbox 配置名称参数**：Bettbox 调用 `main(config, profileName)` 时会把第二个参数（聚合成员为前缀/名称，普通订阅为配置显示名）传入；mihomo 版 `ruleOptionsEnable.合并订阅时区分节点组` 默认 `false`，开启且 `profileName` 为非空字符串时，节点组名称（含“其他节点”）追加 `-<profileName>`（完整配置名称，先去除首尾空白），并同步自动选择组、`默认代理`/`漏网之鱼`/`GLOBAL` 引用与分流组 `default-selected`；`profileName` 缺失/空白/非字符串时保持原名。新版 Bettbox 提供全局 `BettboxContext`（`{ isAggregation, members }`）时，仅在 `isAggregation === true` 的合并订阅中追加后缀，普通单配置不追加；未提供 `BettboxContext` 的旧版客户端按 `profileName` 是否存在判断。concord 版不接此参数，规则不变。
 
 ---
 
