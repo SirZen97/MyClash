@@ -18,8 +18,9 @@ function runProbingTests(h, api, fx, script) {
   // 为每个地区提供匹配节点，覆盖上游新增且默认关闭的地区。
   const buildWithAllRegions = () => {
     const cfg = fx.typicalSubscription();
-    for (const name of meta.regions) {
-      cfg.proxies.push({ ...cfg.proxies[1], name: `${name} 测速样例` });
+    // 每个样例使用独立地址，避免被按节点内容去重。
+    for (const [index, name] of meta.regions.entries()) {
+      cfg.proxies.push({ ...cfg.proxies[1], name: `${name} 测速样例`, server: `probe-${index}.example.com` });
     }
     const options = Object.fromEntries(meta.regions.map((name) => [name, true]));
     return withOptions(api, options, () => api.main(cfg));
@@ -87,6 +88,26 @@ function runProbingTests(h, api, fx, script) {
   );
 
   if (isFullMihomo) {
+    h.test('合并订阅后，地区和低倍率组保留主动测速，分流菜单使用完整组名', () =>
+      withOptions(api, { 合并订阅时区分节点组: true }, () => {
+        const out = api.main(fx.typicalSubscription(), '  机场-A  ');
+        const groups = new Map(out['proxy-groups'].map((g) => [g.name, g]));
+        for (const name of ['香港-机场-A', '低倍率节点-机场-A']) {
+          const group = groups.get(name);
+          h.assert(group, `应生成${name}`);
+          h.assertEqual(group.type, 'url-test', name);
+          h.assertEqual(group.interval, 60, name);
+          h.assertEqual(group.lazy, false, name);
+          h.assert(!groups.has(`${name}-自动选择`), name);
+          for (const parent of ['默认代理', 'AI', '漏网之鱼', 'GLOBAL']) {
+            h.assert(groups.get(parent).proxies.includes(name), `${parent} 应包含${name}`);
+          }
+        }
+        h.assertEqual(groups.get('AI')['default-selected'], '美国-机场-A');
+        h.assert(!groups.get('默认代理').proxies.includes('高倍率节点-机场-A-自动选择'));
+      }),
+    );
+
     h.test('关闭基础组后，默认代理仍可选地区和低倍率组，各组只测速匹配的节点', () => {
       const cfg = fx.minimalSubscription();
       cfg.proxies = [cfg.proxies[0], { ...cfg.proxies[1], name: '日本 0.3x' }];
